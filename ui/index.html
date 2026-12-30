@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مخطط الفندق | إدارة الفندق</title>
+  <meta name="theme-color" content="#1761fd">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-maskable-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="plan">
+
+  <!-- القائمة الرئيسية -->
+  <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
+    <div class="brand"><span data-icon="building"></span>إدارة الفندق<button class="icon-btn menu-close" type="button" data-action="close-menu" aria-label="إخفاء القائمة"><span data-icon="close"></span></button></div>
+
+    <nav>
+      <p class="menu-label">الغرف والطوابق</p>
+      <a href="#plan" data-nav="plan"><span data-icon="building"></span>مخطط الفندق</a>
+      <a href="#types" data-nav="types"><span data-icon="tag"></span>أنواع الغرف والأسعار</a>
+
+      <p class="menu-label">النزلاء والإيجارات</p>
+      <a href="#rentals" data-nav="rentals"><span data-icon="users"></span>مخطط الإيجارات</a>
+
+      <p class="menu-label">الأقسام القادمة</p>
+      <span class="menu-off"><span data-icon="wallet"></span>المالية<small>قريبًا</small></span>
+    </nav>
+
+    <button class="btn btn-soft install" id="installBtn" type="button" hidden><span data-icon="download"></span>تثبيت التطبيق</button>
+    <button class="btn btn-plain install" id="resetBtn" type="button" data-action="reset-data" data-key="reset-data" hidden>استرجاع البيانات التجريبية</button>
+  </aside>
+  <button class="scrim" id="scrim" type="button" aria-label="إخفاء القائمة" hidden></button>
+  <div class="menu-edge" id="menuEdge" aria-hidden="true"></div>
+
+  <main class="main" id="main" tabindex="-1">
+    <p class="warn save-warn" id="saveWarn" role="alert" hidden><span data-icon="warn"></span>تعذر حفظ التعديلات على هذا الجهاز، وستضيع عند إغلاق الصفحة. تأكد أن المتصفح يسمح بالتخزين وفيه مساحة كافية.</p>
+
+    <!-- مخطط الفندق، ومخطط الإيجارات بنفس الشكل -->
+    <section id="view-plan" data-views="plan rentals">
+      <header class="page-head">
+        <button class="icon-btn menu-btn" type="button" data-action="open-menu" aria-controls="sidebar" aria-label="إظهار القائمة"><span data-icon="menu"></span></button>
+        <div class="page-title">
+          <h1 id="planTitle">مخطط الفندق</h1>
+          <p id="planPath">الغرف والطوابق / مخطط الفندق</p>
+        </div>
+
+        <form class="search" id="searchForm" role="search">
+          <span data-icon="search"></span>
+          <input type="search" id="searchInput" placeholder="ابحث باسم الغرفة" aria-label="ابحث باسم الغرفة" autocomplete="off">
+        </form>
+
+        <div class="page-actions" data-views="plan">
+          <button class="btn btn-soft" type="button" data-action="add-floor" data-key="add-floor"><span data-icon="plus"></span>إضافة طابق</button>
+          <button class="btn btn-primary" type="button" data-action="add-room" data-key="add-room" id="addRoomBtn"><span data-icon="plus"></span>إضافة غرفة</button>
+        </div>
+      </header>
+
+      <p class="note" id="addRoomHint" hidden>لإضافة غرفة، أضف أولًا طابقًا نوعه «غرف».</p>
+
+      <div class="stats" id="stats" role="group" aria-label="تصفية الغرف حسب الحالة"></div>
+      <p class="search-msg" id="searchMsg" role="status"></p>
+
+      <div id="building"></div>
+    </section>
+
+    <!-- أنواع الغرف والأسعار -->
+    <section id="view-types" data-views="types" hidden>
+      <header class="page-head">
+        <button class="icon-btn menu-btn" type="button" data-action="open-menu" aria-controls="sidebar" aria-label="إظهار القائمة"><span data-icon="menu"></span></button>
+        <div class="page-title">
+          <h1>أنواع الغرف والأسعار</h1>
+          <p>الغرف والطوابق / أنواع الغرف والأسعار</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" type="button" data-action="add-type" data-key="add-type"><span data-icon="plus"></span>إضافة نوع</button>
+        </div>
+      </header>
+
+      <p class="note">السعر الأساسي يطبق على كل غرف النوع، ما عدا الغرف التي سعرها معدّل.</p>
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr><th>النوع</th><th>السعر الأساسي</th><th>عدد الغرف</th><th>غرف بسعر معدّل</th><th><span class="sr">إجراءات</span></th></tr>
+          </thead>
+          <tbody id="typesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- الإيجار: جديد أو تعديل أو تسجيل نزول -->
+    <section id="view-rental" data-views="rental-form" hidden>
+      <header class="page-head">
+        <button class="icon-btn menu-btn" type="button" data-action="open-menu" aria-controls="sidebar" aria-label="إظهار القائمة"><span data-icon="menu"></span></button>
+        <div class="page-title">
+          <h1 id="rentalTitle">إيجار جديد</h1>
+          <p>النزلاء والإيجارات / <span id="rentalPath"></span></p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-soft" type="button" data-action="show-history">المستأجرون السابقون</button>
+        </div>
+      </header>
+
+      <form id="rentalForm" novalidate>
+        <div class="form-parts">
+          <section class="card" aria-labelledby="customerPart">
+            <h2 class="card-title" id="customerPart">بيانات العميل</h2>
+            <div class="fields">
+              <div class="field">
+                <label for="rName">اسم العميل</label>
+                <input id="rName" type="text" maxlength="80" autocomplete="off" aria-describedby="rNameErr">
+                <p class="error" id="rNameErr"></p>
+              </div>
+              <div class="field">
+                <label for="rIdNumber">رقم الهوية</label>
+                <input id="rIdNumber" type="text" maxlength="30" autocomplete="off" aria-describedby="rIdNumberErr">
+                <p class="error" id="rIdNumberErr"></p>
+              </div>
+              <div class="note wide" id="knownCustomer" role="status" hidden>
+                <span id="knownCustomerText"></span>
+                <button class="link" type="button" data-action="use-customer">استخدم بياناته المحفوظة</button>
+              </div>
+              <div class="field">
+                <label for="rPhone">رقم الهاتف</label>
+                <input id="rPhone" type="tel" dir="ltr" maxlength="20" autocomplete="off" aria-describedby="rPhoneErr">
+                <p class="error" id="rPhoneErr"></p>
+              </div>
+              <div class="field">
+                <label for="rEmail">الإيميل <small>(اختياري)</small></label>
+                <input id="rEmail" type="email" dir="ltr" maxlength="80" autocomplete="off" aria-describedby="rEmailErr">
+                <p class="error" id="rEmailErr"></p>
+              </div>
+              <div class="wide">
+                <h3 class="field-title">إثبات الهوية</h3>
+                <div id="idFileSlot"></div>
+                <p class="hint" id="rIdFileHint"></p>
+                <p class="error" id="rIdFileErr"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="rentalPart">
+            <h2 class="card-title" id="rentalPart">بيانات الإيجار</h2>
+            <div class="fields">
+              <div class="field">
+                <label for="rRoom">رقم الغرفة</label>
+                <select id="rRoom" aria-describedby="rRoomErr"></select>
+                <p class="error" id="rRoomErr"></p>
+              </div>
+              <fieldset class="field">
+                <legend>نوع الإيجار</legend>
+                <div class="segment">
+                  <label><input type="radio" name="rStatus" value="staying">نزول</label>
+                  <label><input type="radio" name="rStatus" value="booked">حجز</label>
+                </div>
+              </fieldset>
+              <p class="hint wide" id="rRoomHint"></p>
+              <div class="field">
+                <label for="rFrom">تاريخ الدخول</label>
+                <input id="rFrom" type="date" aria-describedby="rFromErr">
+                <p class="error" id="rFromErr"></p>
+              </div>
+              <div class="field">
+                <label for="rTo">تاريخ الخروج</label>
+                <input id="rTo" type="date" aria-describedby="rToHint rToErr">
+                <p class="hint" id="rToHint"></p>
+                <p class="error" id="rToErr"></p>
+              </div>
+              <div class="field">
+                <label for="rGuests">عدد النزلاء</label>
+                <input id="rGuests" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="rGuestsErr">
+                <p class="error" id="rGuestsErr"></p>
+              </div>
+              <div class="wide">
+                <h3 class="field-title">هوية المرافقين <small id="guestFilesCount"></small></h3>
+                <div class="files" id="guestFiles"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <p class="warn" id="rentalSaveErr" role="alert" hidden><span data-icon="warn"></span>تعذر حفظ الملفات على هذا الجهاز، ولم يُسجّل الإيجار. تأكد أن المتصفح يسمح بالتخزين وفيه مساحة كافية، ثم حاول مرة أخرى.</p>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" id="rentalSubmit"></button>
+          <a class="btn btn-plain" href="#rentals">إلغاء</a>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- الشريط الأيسر: تفاصيل الغرفة -->
+  <aside class="strip" id="strip" data-views="plan rentals" aria-label="تفاصيل الغرفة"></aside>
+
+  <!-- نموذج الطابق -->
+  <dialog id="floorDialog" aria-labelledby="floorTitle">
+    <form id="floorForm" novalidate>
+      <header><h2 id="floorTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+      <div class="fields">
+        <div class="field">
+          <label for="floorNumber">رقم الطابق</label>
+          <input id="floorNumber" type="number" step="1" inputmode="numeric" aria-describedby="floorNumberHint floorNumberErr">
+          <p class="hint" id="floorNumberHint">الأرضي 0، والقبو بالسالب مثل ‎-1</p>
+          <p class="error" id="floorNumberErr"></p>
+        </div>
+        <div class="field">
+          <label for="floorType">نوع الطابق</label>
+          <select id="floorType" aria-describedby="floorTypeHint floorTypeErr"></select>
+          <p class="hint" id="floorTypeHint"></p>
+          <p class="error" id="floorTypeErr"></p>
+        </div>
+        <div class="field wide" id="floorCustomField">
+          <label for="floorCustom">اسم النوع</label>
+          <input id="floorCustom" type="text" maxlength="30" placeholder="مثال: قاعة مؤتمرات" aria-describedby="floorCustomErr">
+          <p class="error" id="floorCustomErr"></p>
+        </div>
+        <label class="switch"><input id="floorElevator" type="checkbox"><span></span>المصعد يصل إلى هذا الطابق</label>
+        <label class="switch"><input id="floorExit" type="checkbox"><span></span>يوجد مخرج طوارئ</label>
+        <p class="warn wide" id="exitWarn"><span data-icon="warn"></span>هذا الطابق بدون مخرج طوارئ. يمكنك الحفظ والتعديل لاحقًا.</p>
+      </div>
+      <footer>
+        <button class="btn btn-primary" type="submit" id="floorSubmit"></button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- نموذج الغرفة -->
+  <dialog id="roomDialog" aria-labelledby="roomTitle">
+    <form id="roomForm" novalidate>
+      <header><h2 id="roomTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+      <div class="fields">
+        <div class="field">
+          <label for="roomFloor">الطابق</label>
+          <select id="roomFloor"></select>
+        </div>
+        <div class="field">
+          <label for="roomName">اسم الغرفة</label>
+          <input id="roomName" type="text" maxlength="12" autocomplete="off" aria-describedby="roomNameErr">
+          <p class="error" id="roomNameErr"></p>
+        </div>
+        <div class="field">
+          <label for="roomType">نوع الغرفة</label>
+          <select id="roomType"></select>
+        </div>
+        <div class="field">
+          <label for="roomPrice">السعر</label>
+          <input id="roomPrice" type="number" min="0" step="any" inputmode="decimal" aria-describedby="roomPriceHint roomPriceErr">
+          <p class="hint" id="roomPriceHint"></p>
+          <p class="error" id="roomPriceErr"></p>
+        </div>
+        <div class="field wide" id="roomNewTypeField">
+          <label for="roomNewType">اسم النوع الجديد</label>
+          <input id="roomNewType" type="text" maxlength="30" aria-describedby="roomNewTypeErr">
+          <p class="error" id="roomNewTypeErr"></p>
+        </div>
+        <div class="field wide">
+          <label for="roomFeature">ميزة الغرفة <small>(اختياري)</small></label>
+          <textarea id="roomFeature" rows="2" maxlength="160" placeholder="مثال: إطلالة على البحر وشرفة"></textarea>
+        </div>
+      </div>
+      <footer>
+        <button class="btn btn-primary" type="submit" id="roomSubmit"></button>
+        <button class="btn btn-soft" type="submit" value="again" id="roomAgain">حفظ وإضافة غرفة أخرى</button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- نموذج نوع الغرفة -->
+  <dialog id="typeDialog" class="small" aria-labelledby="typeTitle">
+    <form id="typeForm" novalidate>
+      <header><h2 id="typeTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+      <div class="fields">
+        <div class="field wide">
+          <label for="typeName">اسم النوع</label>
+          <input id="typeName" type="text" maxlength="30" aria-describedby="typeNameErr">
+          <p class="error" id="typeNameErr"></p>
+        </div>
+        <div class="field wide">
+          <label for="typePrice">السعر الأساسي</label>
+          <input id="typePrice" type="number" min="0" step="any" inputmode="decimal" aria-describedby="typePriceErr">
+          <p class="error" id="typePriceErr"></p>
+        </div>
+      </div>
+      <footer>
+        <button class="btn btn-primary" type="submit" id="typeSubmit"></button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- سبب الصيانة أو الخروج من الخدمة -->
+  <dialog id="reasonDialog" class="small" aria-labelledby="reasonTitle">
+    <form id="reasonForm" novalidate>
+      <header><h2 id="reasonTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+      <div class="fields">
+        <div class="field wide">
+          <label for="reasonText">السبب <small>(اختياري)</small></label>
+          <textarea id="reasonText" rows="3" maxlength="160"></textarea>
+        </div>
+      </div>
+      <footer>
+        <button class="btn btn-primary" type="submit" id="reasonSubmit"></button>
+        <button class="btn btn-plain" type="button" data-close>إلغاء</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- المستأجرون السابقون -->
+  <dialog id="historyDialog" class="large" aria-labelledby="historyTitle">
+    <header><h2 id="historyTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+    <div id="historyBody"></div>
+  </dialog>
+
+  <!-- عرض صورة مرفقة -->
+  <dialog id="fileDialog" class="large" aria-labelledby="fileTitle">
+    <header><h2 id="fileTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+    <img id="fileImage" alt="">
+  </dialog>
+
+  <!-- التأكيد والتنبيه -->
+  <dialog id="confirmDialog" class="small" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <header><h2 id="confirmTitle"></h2></header>
+    <p class="confirm-text" id="confirmText"></p>
+    <footer>
+      <button class="btn btn-danger" type="button" id="confirmYes"></button>
+      <button class="btn btn-plain" type="button" data-close id="confirmNo"></button>
+    </footer>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/rentals.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/install.js"></script>
+</body>
+</html>
