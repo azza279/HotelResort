@@ -2,7 +2,7 @@
    لا يوجد باك إند: كل جهاز وكل متصفح له بياناته الخاصة. الملفات المرفقة تُحفظ وحدها في files.js. */
 
 const STORE_KEY = 'hotel-ui-data';
-const STORE_VERSION = 2; // عند تغيير شكل البيانات: زِد الرقم وأضف التحويل من النسخة السابقة في upgrade
+const STORE_VERSION = 3; // عند تغيير شكل البيانات: زِد الرقم وأضف التحويل من النسخة السابقة في upgrade
 const TABLES = ['roomTypes', 'floors', 'rooms', 'customers', 'rentals'];
 const demoData = structuredClone(db);
 
@@ -10,8 +10,7 @@ const demoData = structuredClone(db);
 let hasSavedData = false;
 
 // النسخة 1 كانت تحفظ اسم النزيل داخل الغرفة. ننقله إلى جدولي العملاء والإيجارات حتى لا تضيع التعديلات القديمة.
-function upgrade(data) {
-  if (data?.version !== 1) return data;
+function toVersion2(data) {
   data.customers = [];
   data.rentals = [];
   data.rooms.forEach(room => {
@@ -27,6 +26,21 @@ function upgrade(data) {
     delete room.next;
   });
   data.version = 2;
+}
+
+// النسخة 2 لم يكن فيها حد أقصى للنزلاء. نضع رقمًا حسب نوع الغرفة، ولا يقل عن أكبر عدد نزل فيها من قبل.
+function toVersion3(data) {
+  const usual = { t1: 2, t2: 4, t3: 3, t4: 4, t5: 4 };
+  data.rooms.forEach(room => {
+    const guests = data.rentals.filter(r => r.roomId === room.id).map(r => r.guests);
+    room.maxGuests = Math.max(usual[room.typeId] ?? 2, ...guests);
+  });
+  data.version = 3;
+}
+
+function upgrade(data) {
+  if (data?.version === 1) toVersion2(data);
+  if (data?.version === 2) toVersion3(data);
   return data;
 }
 

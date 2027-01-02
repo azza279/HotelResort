@@ -3,6 +3,8 @@
 // اكتب رمز العملة هنا بعد تحديدها، وسيظهر بجانب كل الأسعار.
 const CURRENCY = '';
 
+const ID_NUMBER_MAX = 30;
+
 // manual: الحالات التي يقدر الموظف يحول الغرفة إليها يدويًا.
 // «محجوزة» و«مشغولة» لا تُحفظان في الغرفة، بل تُحسبان من جدول الإيجارات (statusOf في rentals.js).
 const STATUSES = {
@@ -16,6 +18,8 @@ const STATUSES = {
 
 // booked: حجز لم يصل صاحبه. staying: نزول، والمستأجر في الغرفة. الباقي إيجارات منتهية.
 const RENTAL_STATUSES = { booked: 'حجز', staying: 'نزول', left: 'غادر', cancelled: 'حجز ملغي' };
+
+const GUESTS_LIMIT = 20; // أكبر رقم يُقبل كحد أقصى لنزلاء أي غرفة
 
 const FLOOR_TYPES = {
   rooms:      { label: 'غرف',   icon: 'bed' },
@@ -33,10 +37,10 @@ const day = offset => { const d = new Date(); d.setDate(d.getDate() + offset); r
 
 // مرفق تجريبي: له اسم فقط، وبدون ملف حقيقي (id فارغ).
 const demoFile = name => ({ id: null, name });
-const demoCustomer = (id, name, n, email = '') => ({ id, name, idNumber: `1000-2000-${n}`, phone: `0900 000 ${n}`, email, idFile: demoFile(`هوية ${name}.jpg`) });
-const demoRental = (id, customerId, roomId, from, to, guests, status, attached = guests - 1) => ({
+const demoCustomer = (id, name, n, email = '') => ({ id, name, idNumber: `1000-2000-${n}`, phone: `+249 900000${n}`, phoneCountry: 'SD', email, idFile: demoFile(`هوية ${name}.jpg`) });
+const demoRental = (id, customerId, roomId, from, to, guests, status) => ({
   id, customerId, roomId, from: day(from), to: day(to), guests, status,
-  files: Array.from({ length: guests - 1 }, (_, i) => i < attached ? demoFile('هوية المرافق.jpg') : null),
+  files: Array.from({ length: guests - 1 }, () => demoFile('هوية المرافق.jpg')),
 });
 
 const db = {
@@ -57,28 +61,28 @@ const db = {
     { id: 'f0', number: 0, type: 'restaurant', customType: '', elevator: true,  exit: true },
   ],
 
-  // price: null تعني أن الغرفة تأخذ السعر الأساسي لنوعها.
+  // price: null تعني أن الغرفة تأخذ السعر الأساسي لنوعها. maxGuests: أقصى عدد نزلاء في الغرفة.
   rooms: [
-    { id: 'r101', name: '101', floorId: 'f1', typeId: 't1', price: null, feature: 'قريبة من المصعد', status: 'vacant' },
-    { id: 'r102', name: '102', floorId: 'f1', typeId: 't1', price: null, feature: '', status: 'vacant' },
-    { id: 'r103', name: '103', floorId: 'f1', typeId: 't1', price: null, feature: 'سرير مزدوج ومكتب', status: 'cleaning' },
-    { id: 'r104', name: '104', floorId: 'f1', typeId: 't1', price: null, feature: '', status: 'vacant' },
-    { id: 'r105', name: '105', floorId: 'f1', typeId: 't2', price: null, feature: 'غرفتا نوم ومطبخ صغير', status: 'vacant' },
-    { id: 'r106', name: '106', floorId: 'f1', typeId: 't2', price: null, feature: 'غرفتا نوم', status: 'vacant' },
-    { id: 'r107', name: '107', floorId: 'f1', typeId: 't2', price: null, feature: 'غرفتا نوم', status: 'maintenance', reason: 'تسريب مياه من المكيف' },
-    { id: 'r108', name: '108', floorId: 'f1', typeId: 't1', price: 180,  feature: 'نافذة داخلية', status: 'vacant' },
+    { id: 'r101', name: '101', floorId: 'f1', typeId: 't1', price: null, maxGuests: 2, feature: 'قريبة من المصعد', status: 'vacant' },
+    { id: 'r102', name: '102', floorId: 'f1', typeId: 't1', price: null, maxGuests: 2, feature: '', status: 'vacant' },
+    { id: 'r103', name: '103', floorId: 'f1', typeId: 't1', price: null, maxGuests: 2, feature: 'سرير مزدوج ومكتب', status: 'cleaning' },
+    { id: 'r104', name: '104', floorId: 'f1', typeId: 't1', price: null, maxGuests: 2, feature: '', status: 'vacant' },
+    { id: 'r105', name: '105', floorId: 'f1', typeId: 't2', price: null, maxGuests: 4, feature: 'غرفتا نوم ومطبخ صغير', status: 'vacant' },
+    { id: 'r106', name: '106', floorId: 'f1', typeId: 't2', price: null, maxGuests: 4, feature: 'غرفتا نوم', status: 'vacant' },
+    { id: 'r107', name: '107', floorId: 'f1', typeId: 't2', price: null, maxGuests: 4, feature: 'غرفتا نوم', status: 'maintenance', reason: 'تسريب مياه من المكيف' },
+    { id: 'r108', name: '108', floorId: 'f1', typeId: 't1', price: 180, maxGuests: 1, feature: 'نافذة داخلية', status: 'vacant' },
 
-    { id: 'r201', name: '201', floorId: 'f2', typeId: 't3', price: null, feature: 'شرفة وجلسة خارجية', status: 'vacant' },
-    { id: 'r202', name: '202', floorId: 'f2', typeId: 't3', price: 560,  feature: 'إطلالة على البحر وشرفة', status: 'vacant' },
-    { id: 'r203', name: '203', floorId: 'f2', typeId: 't2', price: null, feature: '', status: 'vacant' },
-    { id: 'r204', name: '204', floorId: 'f2', typeId: 't2', price: null, feature: 'ثلاثة أسرّة', status: 'vacant' },
-    { id: 'r205', name: '205', floorId: 'f2', typeId: 't3', price: null, feature: 'شرفة', status: 'cleaning' },
-    { id: 'r206', name: '206', floorId: 'f2', typeId: 't2', price: null, feature: '', status: 'vacant' },
+    { id: 'r201', name: '201', floorId: 'f2', typeId: 't3', price: null, maxGuests: 3, feature: 'شرفة وجلسة خارجية', status: 'vacant' },
+    { id: 'r202', name: '202', floorId: 'f2', typeId: 't3', price: 560, maxGuests: 3, feature: 'إطلالة على البحر وشرفة', status: 'vacant' },
+    { id: 'r203', name: '203', floorId: 'f2', typeId: 't2', price: null, maxGuests: 4, feature: '', status: 'vacant' },
+    { id: 'r204', name: '204', floorId: 'f2', typeId: 't2', price: null, maxGuests: 4, feature: 'ثلاثة أسرّة', status: 'vacant' },
+    { id: 'r205', name: '205', floorId: 'f2', typeId: 't3', price: null, maxGuests: 3, feature: 'شرفة', status: 'cleaning' },
+    { id: 'r206', name: '206', floorId: 'f2', typeId: 't2', price: null, maxGuests: 4, feature: '', status: 'vacant' },
 
-    { id: 'r301', name: '301', floorId: 'f3', typeId: 't4', price: null, feature: 'صالة استقبال مستقلة', status: 'vacant' },
-    { id: 'r302', name: '302', floorId: 'f3', typeId: 't4', price: null, feature: 'صالة وإطلالة على الحديقة', status: 'vacant' },
-    { id: 'r303', name: '303', floorId: 'f3', typeId: 't5', price: null, feature: 'مدخل خاص وقاعة اجتماعات', status: 'vacant' },
-    { id: 'r304', name: '304', floorId: 'f3', typeId: 't5', price: null, feature: 'مدخل خاص', status: 'out', reason: 'تجديد الأثاث بالكامل' },
+    { id: 'r301', name: '301', floorId: 'f3', typeId: 't4', price: null, maxGuests: 4, feature: 'صالة استقبال مستقلة', status: 'vacant' },
+    { id: 'r302', name: '302', floorId: 'f3', typeId: 't4', price: null, maxGuests: 4, feature: 'صالة وإطلالة على الحديقة', status: 'vacant' },
+    { id: 'r303', name: '303', floorId: 'f3', typeId: 't5', price: null, maxGuests: 4, feature: 'مدخل خاص وقاعة اجتماعات', status: 'vacant' },
+    { id: 'r304', name: '304', floorId: 'f3', typeId: 't5', price: null, maxGuests: 4, feature: 'مدخل خاص', status: 'out', reason: 'تجديد الأثاث بالكامل' },
   ],
 
   // جدول العملاء. idFile: ملف إثبات الهوية.
@@ -95,18 +99,18 @@ const db = {
     demoCustomer('c10', 'منى الزين',       '110', 'mona@example.com'),
   ],
 
-  // جدول الإيجارات. files: هوية كل مرافق بالترتيب، وnull تعني أنها غير مرفقة.
+  // جدول الإيجارات. files: هوية كل مرافق بالترتيب، وnull تعني أنها غير مرفقة (إيجار سُجّل قبل أن تصبح إجبارية).
   rentals: [
     demoRental('n1',  'c1',  'r101', -2, 1, 1, 'staying'),
-    demoRental('n2',  'c2',  'r104', 0,  3, 2, 'booked', 0),
-    demoRental('n3',  'c3',  'r105', -1, 4, 4, 'staying', 2),
-    demoRental('n4',  'c4',  'r106', 3,  6, 2, 'booked', 0),
+    demoRental('n2',  'c2',  'r104', 0,  3, 2, 'booked'),
+    demoRental('n3',  'c3',  'r105', -1, 4, 4, 'staying'),
+    demoRental('n4',  'c4',  'r106', 3,  6, 2, 'booked'),
     demoRental('n5',  'c5',  'r201', -4, 2, 2, 'staying'),
     demoRental('n6',  'c6',  'r203', -5, 0, 3, 'staying'),
     demoRental('n7',  'c7',  'r204', 0,  2, 1, 'booked'),
     demoRental('n8',  'c8',  'r301', -3, 7, 2, 'staying'),
-    demoRental('n9',  'c10', 'r302', 5,  9, 3, 'booked', 0),
-    demoRental('n10', 'c9',  'r303', 0,  4, 2, 'booked', 0),
+    demoRental('n9',  'c10', 'r302', 5,  9, 3, 'booked'),
+    demoRental('n10', 'c9',  'r303', 0,  4, 2, 'booked'),
     demoRental('n11', 'c4',  'r201', 4,  7, 1, 'booked'),
 
     demoRental('n12', 'c7',  'r101', -9,  -6,  1, 'left'),

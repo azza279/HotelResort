@@ -279,6 +279,11 @@ legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
 .form-parts + .warn { margin-top: 16px; }
 .form-actions { display: flex; gap: 8px; margin-top: 16px; }
 
+.with-btn { display: flex; gap: 4px; }
+.with-btn input { flex: 1; min-width: 0; }
+.with-btn .icon-btn { flex: none; width: 36px; height: 36px; border: 1px solid var(--line-strong); color: var(--primary-dark); background: #fff; }
+.with-btn .icon-btn:hover { background: var(--primary-soft); }
+
 .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line-strong); border-radius: var(--radius); background: #fff; overflow: hidden; }
 .field .segment label { position: relative; display: grid; place-items: center; min-height: 34px; margin: 0; cursor: pointer; }
 .segment label + label { border-inline-start: 1px solid var(--line-strong); }
@@ -324,7 +329,20 @@ dialog {
 }
 dialog.small { width: min(400px, calc(100vw - 32px)); }
 dialog.large { width: min(860px, calc(100vw - 32px)); }
-#historyBody td, #historyBody th { white-space: nowrap; }
+dialog.wide { width: min(1100px, calc(100vw - 32px)); }
+#historyBody :is(th, td), #customersDialog :is(th, td) { white-space: nowrap; }
+/* زر التفاصيل يظل ظاهرًا في الشاشات الصغيرة حتى لو كان الجدول أعرض منها */
+#historyDialog { width: min(980px, calc(100vw - 32px)); }
+#historyBody :is(th, td):last-child, #customersDialog :is(th, td):last-child { position: sticky; inset-inline-end: 0; }
+#historyBody td:last-child, #customersDialog td:last-child { padding-block: 6px; background: #fff; }
+/* ارتفاع ثابت، فلا تتحرك النافذة أثناء البحث */
+#customersDialog .search { margin: 12px 16px; }
+#customersDialog .table-wrap { height: min(440px, calc(100vh - 180px)); overflow: auto; border-top: 1px solid var(--line); }
+#customersDialog th { position: sticky; top: 0; z-index: 1; }
+#customersDialog tbody tr { cursor: pointer; }
+#customersDialog tbody tr:hover, #customersDialog tbody tr:hover td:last-child { background: var(--primary-soft); }
+#customersDialog tbody tr:hover .btn { background: var(--primary); color: #fff; }
+#detailsBody { padding: 4px 16px 16px; gap: 0 32px; }
 #fileImage { display: block; max-width: 100%; max-height: calc(100vh - 110px); margin: 0 auto; }
 dialog::backdrop { background: rgb(29 44 72 / .45); }
 dialog header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }

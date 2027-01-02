@@ -111,25 +111,31 @@
             <h2 class="card-title" id="customerPart">بيانات العميل</h2>
             <div class="fields">
               <div class="field">
-                <label for="rName">اسم العميل</label>
-                <input id="rName" type="text" maxlength="80" autocomplete="off" aria-describedby="rNameErr">
-                <p class="error" id="rNameErr"></p>
-              </div>
-              <div class="field">
                 <label for="rIdNumber">رقم الهوية</label>
-                <input id="rIdNumber" type="text" maxlength="30" autocomplete="off" aria-describedby="rIdNumberErr">
+                <input id="rIdNumber" type="text" autocomplete="off" aria-describedby="rIdNumberHint rIdNumberErr">
+                <p class="hint" id="rIdNumberHint">حتى 30 خانة. إذا كان العميل محفوظًا تظهر بياناته.</p>
                 <p class="error" id="rIdNumberErr"></p>
               </div>
-              <div class="note wide" id="knownCustomer" role="status" hidden>
-                <span id="knownCustomerText"></span>
-                <button class="link" type="button" data-action="use-customer">استخدم بياناته المحفوظة</button>
+              <div class="field">
+                <label for="rName">اسم العميل</label>
+                <div class="with-btn">
+                  <input id="rName" type="text" maxlength="80" autocomplete="off" aria-describedby="rNameErr">
+                  <button class="icon-btn" type="button" data-action="find-customer" aria-label="اختيار عميل محفوظ" title="اختيار عميل محفوظ" aria-haspopup="dialog"><span data-icon="search"></span></button>
+                </div>
+                <p class="error" id="rNameErr"></p>
+              </div>
+              <p class="note wide" id="knownCustomer" role="status" hidden><span id="knownCustomerText"></span></p>
+              <div class="field">
+                <label for="rCountry">مفتاح الدولة</label>
+                <select id="rCountry"></select>
               </div>
               <div class="field">
                 <label for="rPhone">رقم الهاتف</label>
-                <input id="rPhone" type="tel" dir="ltr" maxlength="20" autocomplete="off" aria-describedby="rPhoneErr">
+                <input id="rPhone" type="tel" dir="ltr" autocomplete="off" aria-describedby="rPhoneHint rPhoneErr">
+                <p class="hint" id="rPhoneHint"></p>
                 <p class="error" id="rPhoneErr"></p>
               </div>
-              <div class="field">
+              <div class="field wide">
                 <label for="rEmail">الإيميل <small>(اختياري)</small></label>
                 <input id="rEmail" type="email" dir="ltr" maxlength="80" autocomplete="off" aria-describedby="rEmailErr">
                 <p class="error" id="rEmailErr"></p>
@@ -172,7 +178,8 @@
               </div>
               <div class="field">
                 <label for="rGuests">عدد النزلاء</label>
-                <input id="rGuests" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="rGuestsErr">
+                <input id="rGuests" type="number" min="1" step="1" inputmode="numeric" aria-describedby="rGuestsHint rGuestsErr">
+                <p class="hint" id="rGuestsHint"></p>
                 <p class="error" id="rGuestsErr"></p>
               </div>
               <div class="wide">
@@ -257,7 +264,12 @@
           <input id="roomNewType" type="text" maxlength="30" aria-describedby="roomNewTypeErr">
           <p class="error" id="roomNewTypeErr"></p>
         </div>
-        <div class="field wide">
+        <div class="field">
+          <label for="roomGuests">الحد الأقصى للنزلاء</label>
+          <input id="roomGuests" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="roomGuestsErr">
+          <p class="error" id="roomGuestsErr"></p>
+        </div>
+        <div class="field">
           <label for="roomFeature">ميزة الغرفة <small>(اختياري)</small></label>
           <textarea id="roomFeature" rows="2" maxlength="160" placeholder="مثال: إطلالة على البحر وشرفة"></textarea>
         </div>
@@ -310,10 +322,33 @@
     </form>
   </dialog>
 
+  <!-- اختيار عميل محفوظ -->
+  <dialog id="customersDialog" class="large" aria-labelledby="customersTitle">
+    <header><h2 id="customersTitle">اختيار عميل محفوظ</h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+    <div class="search">
+      <span data-icon="search"></span>
+      <input type="search" id="customerSearch" placeholder="ابحث بالاسم أو رقم الهوية أو الهاتف" aria-label="ابحث بالاسم أو رقم الهوية أو الهاتف" autocomplete="off">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الاسم</th><th>رقم الهوية</th><th>الهاتف</th><th><span class="sr">اختيار</span></th></tr></thead>
+        <tbody id="customerRows"></tbody>
+      </table>
+      <p class="confirm-text" id="customersMsg" role="status"></p>
+    </div>
+  </dialog>
+
   <!-- المستأجرون السابقون -->
   <dialog id="historyDialog" class="large" aria-labelledby="historyTitle">
     <header><h2 id="historyTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
     <div id="historyBody"></div>
+  </dialog>
+
+  <!-- كل تفاصيل مستأجر سابق وإيجاره -->
+  <dialog id="detailsDialog" class="wide" aria-labelledby="detailsTitle">
+    <header><h2 id="detailsTitle"></h2><button class="icon-btn" type="button" data-close aria-label="إغلاق"><span data-icon="close"></span></button></header>
+    <div class="form-parts" id="detailsBody"></div>
+    <footer><button class="btn btn-plain" type="button" data-close>رجوع إلى الجدول</button></footer>
   </dialog>
 
   <!-- عرض صورة مرفقة -->
@@ -334,6 +369,7 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="js/countries.js"></script>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/files.js"></script>

@@ -59,6 +59,12 @@ function roomsCount(n) {
   return n <= 10 ? `${n} غرف` : `${n} غرفة`;
 }
 
+function guestsText(n) {
+  if (n === 1) return 'نزيل واحد';
+  if (n === 2) return 'نزيلان';
+  return n <= 10 ? `${n} نزلاء` : `${n} نزيلًا`;
+}
+
 // سبب منع حذف الغرفة، أو نص فارغ إذا كان الحذف مسموحًا.
 function deleteBlock(room) {
   if (statusOf(room) === 'occupied') return 'لا يمكن حذف الغرفة لأن فيها مستأجرًا الآن.';
@@ -216,6 +222,7 @@ function renderStrip() {
       <div><dt>النوع</dt><dd>${esc(type.name)}</dd></div>
       <div><dt>الطابق</dt><dd>${floorName(floor.number)}</dd></div>
       <div><dt>السعر</dt><dd>${money(priceOf(room))}${room.price === null ? '' : `<small>معدّل. سعر النوع: ${money(type.price)}</small>`}</dd></div>
+      <div><dt>الحد الأقصى للنزلاء</dt><dd>${room.maxGuests}</dd></div>
       <div><dt>الميزة</dt><dd>${room.feature ? esc(room.feature) : '—'}</dd></div>
     </dl>
     ${current ? block(statusId === 'occupied' ? 'المستأجر الحالي' : 'صاحب الحجز', `<p>${esc(tenantName(room))}</p><p>${period(current)}</p>`) : ''}
@@ -378,6 +385,7 @@ function openRoomForm(room = null, floorId = null) {
   $('#roomAgain').hidden = !!room;
   if (room || floorId) $('#roomFloor').value = room ? room.floorId : floorId;
   $('#roomName').value = room ? room.name : suggestRoomName($('#roomFloor').value);
+  $('#roomGuests').value = room ? room.maxGuests : ''; // يكتبه الموظف بنفسه لكل غرفة جديدة
   $('#roomFeature').value = room ? room.feature : '';
   if (room) $('#roomType').value = room.typeId;
   basePrice = null;
@@ -410,14 +418,24 @@ function syncPriceHint() {
     : `سعر النوع: ${money(basePrice)}. <button type="button" class="link" data-action="reset-price">استخدمه</button>`;
 }
 
+// الحد لا يقل عن عدد النزلاء في إيجار أو حجز قائم لنفس الغرفة.
+function maxGuestsError(input) {
+  const value = input.valueAsNumber;
+  const needed = editingRoom ? Math.max(0, ...activeRentals(editingRoom.id).map(r => r.guests)) : 0;
+  if (input.value.trim() === '') return 'اكتب الحد الأقصى للنزلاء.';
+  if (!Number.isInteger(value) || value < 1 || value > GUESTS_LIMIT) return `اكتب عددًا من 1 إلى ${GUESTS_LIMIT}.`;
+  return value < needed ? `لا يقل عن ${needed}، لأن الغرفة عليها إيجار أو حجز بهذا العدد.` : '';
+}
+
 function saveRoom(again) {
-  const name = $('#roomName'), price = $('#roomPrice'), newType = $('#roomNewType');
+  const name = $('#roomName'), price = $('#roomPrice'), newType = $('#roomNewType'), maxGuests = $('#roomGuests');
   const isNewType = $('#roomType').value === NEW_TYPE;
   const duplicate = db.rooms.some(r => r !== editingRoom && sameText(r.name, name.value));
   const ok = validate($('#roomForm'), [
     [name, !name.value.trim() ? 'اكتب اسم الغرفة أو رقمها.' : duplicate ? 'توجد غرفة بهذا الاسم. اختر اسمًا آخر.' : ''],
     [price, priceError(price)],
     [newType, !isNewType ? '' : !newType.value.trim() ? 'اكتب اسم النوع الجديد.' : db.roomTypes.some(t => sameText(t.name, newType.value)) ? 'هذا النوع موجود في القائمة.' : ''],
+    [maxGuests, maxGuestsError(maxGuests)],
   ]);
   if (!ok) return;
 
@@ -430,6 +448,7 @@ function saveRoom(again) {
     floorId: $('#roomFloor').value,
     typeId,
     price: value === typeById(typeId).price ? null : value,
+    maxGuests: maxGuests.valueAsNumber,
     feature: $('#roomFeature').value.trim(),
   };
   let room = editingRoom;
@@ -619,7 +638,7 @@ function route() {
   $('#main').scrollTop = 0;
   scrollTo(0, 0);
   if (before === 'rental-form') showRoom(state.selected);
-  if (view === 'rental-form' && !smallScreen.matches) $('#rName').focus({ preventScroll: true });
+  if (view === 'rental-form' && !smallScreen.matches) $('#rIdNumber').focus({ preventScroll: true });
 }
 
 /* ---------- الأحداث ---------- */
@@ -656,11 +675,13 @@ const actions = {
   'check-in': id => openRental(rentalById(id).roomId, { rental: rentalById(id), status: 'staying' }),
   'check-out': id => checkOut(rentalById(id)),
   'cancel-booking': id => cancelBooking(rentalById(id)),
+  'find-customer': () => openCustomers(),
+  'pick-customer': id => pickCustomer(customerById(id)),
   'show-history': id => showHistory(id || $('#rRoom').value),
+  'show-rental': id => showRental(rentalById(id)),
   'view-file': (id, el) => openFile(id, el.textContent),
   'view-draft-file': key => { const { file, id, name } = draftFile(key); if (file) showFile(file, name); else openFile(id, name); },
   'remove-file': key => { setDraftFile(key, null); $(`[data-file="${key}"]`).focus(); },
-  'use-customer': () => useKnownCustomer(),
 };
 
 document.addEventListener('click', event => {
