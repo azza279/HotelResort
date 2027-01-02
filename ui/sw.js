@@ -1,10 +1,11 @@
 /* يحفظ ملفات الواجهة على الجهاز حتى يفتح التطبيق بدون إنترنت.
    عند إضافة ملف جديد للمشروع: أضفه إلى SHELL وغيّر رقم النسخة. */
 
-const CACHE = 'hotel-ui-v3';
+const CACHE = 'hotel-ui-v4';
 const SHELL = [
   './',
   'css/style.css',
+  'js/countries.js',
   'js/data.js',
   'js/store.js',
   'js/files.js',

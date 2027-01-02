@@ -57,6 +57,18 @@ function rentalNotice(r) {
   return '';
 }
 
+// بيانات العميل وهويات المرافقين تظهر بنفس الشكل في الشريط الأيسر وفي تفاصيل المستأجر السابق.
+const customerFacts = c => `
+      ${fact('الاسم', esc(c.name))}
+      ${fact('رقم الهوية', c.idNumber ? `<bdi>${esc(c.idNumber)}</bdi>` : '—')}
+      ${fact('الهاتف', c.phone ? `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}"><bdi dir="ltr">${esc(c.phone)}</bdi></a>` : '—')}
+      ${fact('الإيميل', c.email ? `<a href="mailto:${esc(c.email)}"><bdi>${esc(c.email)}</bdi></a>` : '—')}
+      ${fact('إثبات الهوية', fileLink(c.idFile))}`;
+
+const guestFacts = r => `
+      ${fact('عدد النزلاء', r.guests)}
+      ${Array.from({ length: r.guests - 1 }, (_, i) => fact(`هوية المرافق ${i + 1}`, fileLink(r.files[i]))).join('')}`;
+
 function tenantDetails(r, room) {
   const c = customerById(r.customerId);
   const notice = rentalNotice(r);
@@ -64,20 +76,13 @@ function tenantDetails(r, room) {
   return `
     ${notice ? `<p class="warn">${icon('warn')}${notice}</p>` : ''}
     <h3 class="facts-title">${r.status === 'staying' ? 'المستأجر الحالي' : 'صاحب الحجز'}</h3>
-    <dl class="facts">
-      ${fact('الاسم', esc(c.name))}
-      ${fact('رقم الهوية', c.idNumber ? `<bdi>${esc(c.idNumber)}</bdi>` : '—')}
-      ${fact('الهاتف', c.phone ? `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}"><bdi dir="ltr">${esc(c.phone)}</bdi></a>` : '—')}
-      ${fact('الإيميل', c.email ? `<a href="mailto:${esc(c.email)}"><bdi>${esc(c.email)}</bdi></a>` : '—')}
-      ${fact('إثبات الهوية', fileLink(c.idFile))}
-    </dl>
+    <dl class="facts">${customerFacts(c)}</dl>
     <h3 class="facts-title">بيانات الإيجار</h3>
     <dl class="facts">
       ${fact('النوع', RENTAL_STATUSES[r.status])}
       ${fact('الدخول', showDate(r.from))}
       ${fact('الخروج', `${showDate(r.to)}<small>${nightsText(nights(r.from, r.to))}</small>`)}
-      ${fact('عدد النزلاء', r.guests)}
-      ${Array.from({ length: r.guests - 1 }, (_, i) => fact(`هوية المرافق ${i + 1}`, fileLink(r.files[i]))).join('')}
+      ${guestFacts(r)}
     </dl>
     ${historyButton(room)}
     <div class="strip-actions">
@@ -159,29 +164,53 @@ function showHistory(roomId) {
   const list = pastRentals(roomId);
   $('#historyTitle').textContent = `المستأجرون السابقون: غرفة ${roomById(roomId).name}`;
   $('#historyBody').innerHTML = list.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>المستأجر</th><th>الهاتف</th><th>الدخول</th><th>الخروج</th><th>النزلاء</th><th>إثبات الهوية</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>المستأجر</th><th>الهاتف</th><th>الدخول</th><th>الخروج</th><th>النزلاء</th><th>إثبات الهوية</th><th>الحالة</th><th><span class="sr">التفاصيل</span></th></tr></thead>
       <tbody>${list.map(r => {
         const c = customerById(r.customerId);
         return `<tr><td>${esc(c.name)}</td><td>${c.phone ? `<bdi dir="ltr">${esc(c.phone)}</bdi>` : '—'}</td><td>${showDate(r.from)}</td><td>${showDate(r.to)}</td>
-          <td>${r.guests}</td><td>${fileLink(c.idFile)}</td><td>${RENTAL_STATUSES[r.status]}</td></tr>`;
+          <td>${r.guests}</td><td>${fileLink(c.idFile)}</td><td>${RENTAL_STATUSES[r.status]}</td>
+          <td><button class="btn btn-soft" type="button" data-action="show-rental" data-id="${r.id}">التفاصيل<span class="sr"> لإيجار ${esc(c.name)}</span></button></td></tr>`;
       }).join('')}</tbody></table></div>`
     : '<p class="confirm-text">لم يستأجر أحد هذه الغرفة من قبل.</p>';
   $('#historyDialog').showModal();
 }
 
+// كل تفاصيل إيجار سابق في شاشة أكبر، تفتح فوق الجدول وتُغلق بالرجوع إليه.
+function showRental(r) {
+  const c = customerById(r.customerId), room = roomById(r.roomId);
+  $('#detailsTitle').textContent = `تفاصيل إيجار ${c.name}`;
+  $('#detailsBody').innerHTML = `
+    <section>
+      <h3 class="facts-title">بيانات المستأجر</h3>
+      <dl class="facts">${customerFacts(c)}</dl>
+    </section>
+    <section>
+      <h3 class="facts-title">بيانات الإيجار</h3>
+      <dl class="facts">
+        ${fact('الحالة', RENTAL_STATUSES[r.status])}
+        ${fact('الغرفة', `<bdi>${esc(room.name)}</bdi><small>${esc(typeById(room.typeId).name)}، ${floorName(floorById(room.floorId).number)}</small>`)}
+        ${fact('الدخول', showDate(r.from))}
+        ${fact('الخروج', showDate(r.to))}
+        ${fact('المدة', nightsText(nights(r.from, r.to)))}
+        ${guestFacts(r)}
+      </dl>
+    </section>`;
+  $('#detailsDialog').showModal();
+}
+
 /* ---------- شاشة الإيجار: جديد، أو تعديل، أو تسجيل نزول لحجز ---------- */
 // ملف محفوظ: { id, name }. ملف جديد لم يُحفظ بعد: { file, name }.
-const draft = { open: false, dirty: false, busy: false, rentalId: null, customerId: null, idFile: null, files: [] };
+const draft = { open: false, dirty: false, busy: false, rentalId: null, customerId: null, knownId: null, pickedId: null, typed: null, idFile: null, files: [] };
 
 const rentalStatusInput = () => $('#rentalForm [name="rStatus"]:checked').value;
-const guestsCount = () => { const n = $('#rGuests').valueAsNumber; return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 0; };
+const guestsCount = () => { const n = $('#rGuests').valueAsNumber; return Number.isInteger(n) && n >= 1 && n <= GUESTS_LIMIT ? n : 0; };
 
 function openRental(roomId, { rental = null, status = rental?.status ?? 'staying' } = {}) {
   const customer = rental && customerById(rental.customerId);
   const arriving = rental?.status === 'booked' && status === 'staying';
   Object.assign(draft, {
     open: true, dirty: false, rentalId: rental?.id ?? null, customerId: customer?.id ?? null,
-    idFile: customer?.idFile ?? null, files: [...(rental?.files ?? [])],
+    knownId: null, pickedId: null, typed: null, files: [...(rental?.files ?? [])],
   });
 
   const lastTo = activeRentals(roomId).at(-1)?.to;
@@ -193,11 +222,9 @@ function openRental(roomId, { rental = null, status = rental?.status ?? 'staying
   }
 
   $('#rRoom').innerHTML = roomFloors().map(f => `<optgroup label="${floorName(f.number)}">${roomsOf(f.id).map(room =>
-    `<option value="${room.id}">${esc(room.name)}، ${esc(typeById(room.typeId).name)}</option>`).join('')}</optgroup>`).join('');
-  $('#rName').value = customer?.name ?? '';
+    `<option value="${room.id}">${esc(room.name)}، ${esc(typeById(room.typeId).name)}، أقصى عدد ${room.maxGuests}</option>`).join('')}</optgroup>`).join('');
   $('#rIdNumber').value = customer?.idNumber ?? '';
-  $('#rPhone').value = customer?.phone ?? '';
-  $('#rEmail').value = customer?.email ?? '';
+  fillCustomer(customer || {});
   $('#rRoom').value = roomId;
   $(`#rentalForm [name="rStatus"][value="${status}"]`).checked = true;
   $('#rentalForm [name="rStatus"][value="booked"]').disabled = rental?.status === 'staying';
@@ -219,10 +246,12 @@ function openRental(roomId, { rental = null, status = rental?.status ?? 'staying
 // يحدّث النصوص التابعة للنوع والغرفة والتاريخ.
 function syncRental() {
   const status = rentalStatusInput(), roomId = $('#rRoom').value, from = $('#rFrom').value, to = $('#rTo').value;
-  const saved = rentalById(draft.rentalId);
+  const saved = rentalById(draft.rentalId), { maxGuests } = roomById(roomId);
   $('#rentalSubmit').textContent = saved?.status === status ? 'حفظ التعديل' : status === 'staying' ? 'تسجيل النزول' : 'حفظ الحجز';
   $('#rIdFileHint').textContent = status === 'staying' ? 'مطلوب لتسجيل النزول.' : 'يمكن إرفاقه الآن أو عند النزول.';
   $('#rToHint').textContent = from && to > from ? `المدة: ${nightsText(nights(from, to))}` : '';
+  $('#rGuests').max = maxGuests;
+  $('#rGuestsHint').textContent = `الحد الأقصى لهذه الغرفة: ${guestsText(maxGuests)}.`;
   const others = activeRentals(roomId).filter(r => r.id !== draft.rentalId);
   $('#rRoomHint').textContent = others.length ? `إيجارات أخرى لهذه الغرفة: ${others.map(r => `${RENTAL_STATUSES[r.status]} ${period(r)}`).join('، ')}.` : '';
 }
@@ -241,14 +270,17 @@ function fileSlot(key, label, value) {
 
 function renderFiles() {
   const key = document.activeElement?.dataset?.key;
+  const errors = $$('#rentalForm [data-file][aria-invalid]').map(input => [input.id, $(`#${input.id}Err`).textContent]);
   $('#idFileSlot').innerHTML = fileSlot('id', 'إثبات هوية العميل', draft.idFile);
 
   const companions = Math.max(guestsCount() - 1, 0);
   const attached = draft.files.slice(0, companions).filter(Boolean).length;
   $('#guestFilesCount').textContent = companions ? `${attached} من ${companions}` : '';
   $('#guestFiles').innerHTML = companions
-    ? Array.from({ length: companions }, (_, i) => `<div>${fileSlot(i, `هوية المرافق ${i + 1}`, draft.files[i])}<p class="error" id="rFile${i}Err"></p></div>`).join('')
+    ? Array.from({ length: companions }, (_, i) => `<div>${fileSlot(i, `هوية المرافق ${i + 1}`, draft.files[i])}<p class="error" id="rFile${i}Err"></p></div>`).join('') + '<p class="hint">هوية كل مرافق مطلوبة لتأكيد الحجز أو النزول.</p>'
     : '<p class="hint">العميل هو النزيل الأول. زِد عدد النزلاء لإرفاق هوية كل مرافق.</p>';
+  // إعادة الرسم تمسح الأخطاء، فنعيدها للخانات التي ما زالت بدون ملف
+  errors.forEach(([id, message]) => { const input = $(`#${id}`); if (input) setError(input, draftFile(input.dataset.file) ? '' : message); });
   if (key) $(`#rentalForm [data-key="${key}"]`)?.focus({ preventScroll: true });
 }
 
@@ -269,30 +301,113 @@ function pickFile(input) {
   setDraftFile(input.dataset.file, { file, name: file.name });
 }
 
-/* عميل مسجّل من قبل: رقم الهوية يكفي لجلب بياناته */
+/* رقم الهاتف يُحفظ بالشكل «+249 912345678»، ومعه رمز الدولة لأن بعض الدول لها نفس المفتاح */
+const phoneCountry = () => COUNTRIES.find(c => c.id === $('#rCountry').value);
+
+function setPhone(text, countryId) {
+  const parsed = parsePhone(latinDigits(text));
+  const country = COUNTRIES.find(c => c.id === countryId) || parsed?.country || COUNTRIES[0]; // رقم قديم بدون مفتاح يأخذ الدولة الأولى
+  $('#rCountry').value = country.id;
+  $('#rPhone').value = parsed ? parsed.number : text;
+  syncPhone();
+}
+
+// ينظف الرقم حسب الدولة المختارة، ويكتب تحته عدد خاناته. الرقم الدولي الملصوق كاملًا يختار دولته بنفسه.
+function syncPhone() {
+  const input = $('#rPhone'), country = phoneCountry();
+  const pasted = parsePhone(latinDigits(input.value));
+  if (pasted) { setPhone(input.value, pasted.country.code === country.code ? country.id : undefined); return; }
+  const digits = latinDigits(input.value).replace(/\D/g, '');
+  const number = country.keepZero ? digits : digits.replace(/^0+/, '');
+  if (number !== input.value) input.value = number;
+  $('#rPhoneHint').textContent = `${lengthsText(country)} بعد \u2066+${country.code}\u2069، ${country.keepZero ? 'مع' : 'بدون'} الصفر الأول.`;
+}
+
+// يوقف الكتابة عند آخر خانة. النص الملصوق لا يُقص حتى لا يُحفظ رقم ناقص، بل يظهر تحته خطأ.
+function limitTyping(input, limit) {
+  input.addEventListener('beforeinput', event => {
+    if (event.inputType !== 'insertText' || event.data?.length !== 1) return;
+    if (input.value.length - (input.selectionEnd - input.selectionStart) >= limit()) event.preventDefault();
+  });
+}
+
+function phoneError() {
+  const country = phoneCountry(), count = $('#rPhone').value.length;
+  if (!count) return 'اكتب رقم الهاتف.';
+  return country.lengths.includes(count) ? '' : `رقم ${country.name} ${lengthsText(country)}. المكتوب: ${count}.`;
+}
+
+function idNumberError() {
+  const text = $('#rIdNumber').value.trim();
+  return !idKey(text) ? 'اكتب رقم الهوية.' : text.length > ID_NUMBER_MAX ? `رقم الهوية ${ID_NUMBER_MAX} خانة كحد أقصى. المكتوب: ${text.length}.` : '';
+}
+
+/* عميل محفوظ: كتابة رقم هويته تملأ باقي بياناته */
+function fillCustomer({ name = '', phone = '', phoneCountry, email = '', idFile = null }) {
+  $('#rName').value = name;
+  setPhone(phone, phoneCountry);
+  $('#rEmail').value = email;
+  draft.idFile = idFile;
+  ['#rName', '#rPhone', '#rEmail'].forEach(id => setError($(id)));
+}
+
 function syncCustomer() {
-  const match = customerByIdNumber($('#rIdNumber').value);
-  const owner = match || customerById(draft.customerId);
-  if (!draft.idFile?.file) draft.idFile = owner?.idFile ?? null;
-  const known = !!match && match.id !== draft.customerId;
-  $('#knownCustomer').hidden = !known;
+  const match = customerByIdNumber($('#rIdNumber').value) || customerById(draft.pickedId);
+  const known = match && match.id !== draft.customerId ? match : null;
+  if ((known?.id ?? null) === draft.knownId) return;
+
   if (known) {
-    $('#knownCustomerText').textContent = `عميل مسجّل من قبل باسم ${match.name}. ما تكتبه هنا سيُحدّث بياناته.`;
-    if (!$('#rName').value.trim()) $('#rName').value = match.name;
-    if (!$('#rPhone').value.trim()) $('#rPhone').value = match.phone;
-    if (!$('#rEmail').value.trim()) $('#rEmail').value = match.email;
+    // نحتفظ بما كتبه الموظف، فقد يطابق الرقم عميلًا آخر قبل أن تكتمل كتابته
+    draft.typed ??= { name: $('#rName').value, phone: $('#rPhone').value, phoneCountry: phoneCountry().id, email: $('#rEmail').value, idFile: draft.idFile };
+    fillCustomer({ ...known, idFile: known.idFile ?? draft.typed.idFile });
+    $('#knownCustomerText').textContent = `${known.name} عميل محفوظ، وهذه بياناته. أي تعديل عليها هنا يُحفظ في سجله.`;
+  } else {
+    fillCustomer(draft.typed);
+    draft.typed = null;
   }
+  draft.knownId = known?.id ?? null;
+  $('#knownCustomer').hidden = !known;
   renderFiles();
 }
 
-function useKnownCustomer() {
-  const match = customerByIdNumber($('#rIdNumber').value);
-  $('#rName').value = match.name;
-  $('#rPhone').value = match.phone;
-  $('#rEmail').value = match.email;
-  draft.idFile = match.idFile;
+/* نافذة اختيار العميل: بحث وجدول، والاختيار يملأ بياناته في شاشة الإيجار */
+// أحمد واحمد، وفاطمة وفاطمه، تُعامل في البحث ككتابة واحدة.
+const searchKey = text => latinDigits(text).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+
+function customerMatches(c, text) {
+  const query = searchKey(text), number = idKey(text);
+  if (!query || searchKey(c.name).includes(query) || (number && idKey(c.idNumber).includes(number))) return true;
+  const digits = number.replace(/^(\+|0+)/, ''); // الهاتف محفوظ بدون الصفر الأول
+  return /^\d+$/.test(digits) && c.phone.replace(/\D/g, '').includes(digits);
+}
+
+function renderCustomers() {
+  const list = db.customers.filter(c => customerMatches(c, $('#customerSearch').value)).sort(byName);
+  const number = text => text ? `<bdi dir="ltr">${esc(text)}</bdi>` : '—';
+  $('#customerRows').innerHTML = list.map(c => `<tr data-action="pick-customer" data-id="${c.id}">
+      <td>${esc(c.name)}</td><td>${number(c.idNumber)}</td><td>${number(c.phone)}</td>
+      <td><button class="btn btn-soft" type="button" data-action="pick-customer" data-id="${c.id}">اختيار<span class="sr"> ${esc(c.name)}</span></button></td></tr>`).join('');
+  $('#customersMsg').textContent = list.length ? '' : db.customers.length ? 'لا يوجد عميل مطابق للبحث.' : 'لا يوجد عملاء محفوظون بعد.';
+}
+
+function openCustomers() {
+  $('#customerSearch').value = '';
+  renderCustomers();
+  $('#customersDialog').showModal();
+  $('#customersDialog .table-wrap').scrollTop = 0;
+  $('#customerSearch').focus();
+}
+
+function pickCustomer(c) {
+  $('#customersDialog').close();
+  draft.dirty = true;
+  draft.pickedId = idKey(c.idNumber) ? null : c.id; // عميل قديم بدون رقم هوية: الرقم الذي يُكتب له يُحفظ في سجله
+  $('#rIdNumber').value = c.idNumber;
+  setError($('#rIdNumber'));
+  syncCustomer();
+  fillCustomer({ ...c, idFile: c.idFile ?? draft.idFile }); // الاختيار الصريح يعيد البيانات المحفوظة حتى لو عُدّلت في الشاشة
   renderFiles();
-  $('#rName').focus();
+  if (draft.pickedId) $('#rIdNumber').focus();
 }
 
 /* الحفظ */
@@ -317,23 +432,29 @@ function toError(from, to, saved) {
   return !saved && to < today() ? 'تاريخ الخروج فات. اختر تاريخًا قادمًا.' : '';
 }
 
+function guestsError(room) {
+  const guests = $('#rGuests').valueAsNumber;
+  if (!Number.isInteger(guests) || guests < 1) return 'اكتب عدد النزلاء.';
+  return guests > room.maxGuests ? `غرفة ${room.name} حدها الأقصى ${guestsText(room.maxGuests)}. قلّل العدد أو اختر غرفة أكبر.` : '';
+}
+
 async function saveRental() {
   if (draft.busy) return;
   const saved = rentalById(draft.rentalId);
   const status = rentalStatusInput(), room = roomById($('#rRoom').value), guests = guestsCount();
   const onlyEdit = saved?.status === status;
   const name = $('#rName'), idNumber = $('#rIdNumber'), phone = $('#rPhone'), email = $('#rEmail'), from = $('#rFrom'), to = $('#rTo');
-  const phoneText = latinDigits(phone.value).trim();
   const ok = validate($('#rentalForm'), [
+    [idNumber, idNumberError()],
     [name, name.value.trim() ? '' : 'اكتب اسم العميل.'],
-    [idNumber, idKey(idNumber.value) ? '' : 'اكتب رقم الهوية.'],
-    [phone, !phoneText ? 'اكتب رقم الهاتف.' : !/^\+?[\d\s-]{7,20}$/.test(phoneText) ? 'رقم الهاتف غير صحيح.' : ''],
+    [phone, phoneError()],
     [email, email.validity.valid ? '' : 'الإيميل غير صحيح. مثال: name@example.com'],
     [$('#rIdFile'), status === 'staying' && !draft.idFile ? 'أرفق إثبات الهوية لتسجيل النزول.' : ''],
     [$('#rRoom'), roomError(room, status, saved)],
     [from, fromError(room, status, from.value, to.value, saved)],
     [to, toError(from.value, to.value, saved)],
-    [$('#rGuests'), guests ? '' : 'اكتب عددًا من 1 إلى 20.'],
+    [$('#rGuests'), guestsError(room)],
+    ...Array.from({ length: guestsError(room) ? 0 : guests - 1 }, (_, i) => [$(`#rFile${i}`), draft.files[i] ? '' : `أرفق هوية المرافق ${i + 1}.`]),
   ]);
   if (!ok) return;
 
@@ -345,7 +466,7 @@ async function saveRental() {
     added.push({ id: ref.id, file: value.file });
     return ref;
   };
-  const customerData = { name: name.value.trim(), idNumber: latinDigits(idNumber.value).trim(), phone: phoneText, email: email.value.trim(), idFile: keep(draft.idFile) };
+  const customerData = { name: name.value.trim(), idNumber: latinDigits(idNumber.value).trim(), phone: `+${phoneCountry().code} ${phone.value}`, phoneCountry: phoneCountry().id, email: email.value.trim(), idFile: keep(draft.idFile) };
   const rentalData = { roomId: room.id, from: from.value, to: to.value, guests, status, files: Array.from({ length: guests - 1 }, (_, i) => keep(draft.files[i])) };
   draft.busy = true;
   try {
@@ -358,7 +479,7 @@ async function saveRental() {
   }
 
   // نقرأ من الجدولين مرة أخرى، فقد تتغير البيانات من نافذة أخرى أثناء حفظ الملفات
-  let customer = customerByIdNumber(customerData.idNumber) || customerById(draft.customerId);
+  let customer = customerByIdNumber(customerData.idNumber) || customerById(draft.pickedId) || customerById(draft.customerId);
   if (customer) Object.assign(customer, customerData);
   else db.customers.push(customer = { id: newId('c'), ...customerData });
 
@@ -381,9 +502,26 @@ function initRentals() {
   form.addEventListener('input', event => {
     draft.dirty = true;
     if (event.target.hasAttribute('aria-invalid')) setError(event.target); // يختفي الخطأ عند بدء تصحيحه
+    if (event.target.id === 'rPhone' || event.target.id === 'rCountry') {
+      const phone = $('#rPhone');
+      setError(phone, phone.value.length > phoneCountry().lengths.at(-1) ? phoneError() : ''); // الأطول من المسموح يظهر فورًا
+    }
+    if (event.target.id === 'rIdNumber' && event.target.value.trim().length > ID_NUMBER_MAX) setError(event.target, idNumberError());
+    if (event.target.id === 'rGuests' || event.target.id === 'rRoom') {
+      const room = roomById($('#rRoom').value), guests = $('#rGuests');
+      setError(guests, guests.valueAsNumber > room.maxGuests ? guestsError(room) : ''); // يظهر التجاوز فورًا قبل الحفظ
+    }
   });
   form.addEventListener('change', event => { if (event.target.dataset.file) pickFile(event.target); });
+  const collator = new Intl.Collator('ar');
+  $('#rCountry').innerHTML = COUNTRY_GROUPS.map(({ label, countries }, i) => `<optgroup label="${label}">${(i ? [...countries].sort((a, b) => collator.compare(a.name, b.name)) : countries)
+    .map(c => `<option value="${c.id}">${c.name} \u2066+${c.code}\u2069</option>`).join('')}</optgroup>`).join('');
+  $('#rCountry').addEventListener('input', syncPhone);
+  $('#rPhone').addEventListener('input', syncPhone);
+  limitTyping($('#rPhone'), () => phoneCountry().lengths.at(-1));
+  limitTyping($('#rIdNumber'), () => ID_NUMBER_MAX);
   $('#rIdNumber').addEventListener('input', syncCustomer);
+  $('#customerSearch').addEventListener('input', renderCustomers);
   $('#rGuests').addEventListener('input', renderFiles);
   ['#rRoom', '#rFrom', '#rTo'].forEach(id => $(id).addEventListener('input', syncRental));
   $$('[name="rStatus"]', form).forEach(input => input.addEventListener('change', syncRental));
